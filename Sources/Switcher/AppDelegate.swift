@@ -110,6 +110,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         allSpacesItem.target = self
         menu.addItem(currentSpaceItem)
         menu.addItem(allSpacesItem)
+        windowlessItem.target = self
+        menu.addItem(windowlessItem)
 
         menu.addItem(.separator())
         menu.addItem(Self.header("Shortcuts"))
@@ -141,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     ]
     private let currentSpaceItem = NSMenuItem(title: "Current Space", action: #selector(chooseCurrentSpace), keyEquivalent: "")
     private let allSpacesItem = NSMenuItem(title: "All Spaces", action: #selector(chooseAllSpaces), keyEquivalent: "")
+    private let windowlessItem = NSMenuItem(title: "Include Apps with No Windows", action: #selector(toggleWindowless), keyEquivalent: "")
 
     private static func header(_ title: String) -> NSMenuItem {
         if #available(macOS 14.0, *) { return .sectionHeader(title: title) }
@@ -170,10 +173,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         allSpacesItem.state = all ? .on : .off
         allSpacesItem.isEnabled = PrivateAPI.supportsAllSpaces
         if !PrivateAPI.supportsAllSpaces { allSpacesItem.toolTip = "Not supported on this version of macOS" }
+        windowlessItem.state = controller.showWindowlessApps ? .on : .off
     }
 
     @objc private func chooseCurrentSpace() { controller.showAllSpaces = false }
     @objc private func chooseAllSpaces() { controller.showAllSpaces = true }
+    @objc private func toggleWindowless() { controller.showWindowlessApps.toggle() }
     @objc private func chooseOption() { controller.switchModifier = .option }
     @objc private func chooseCommand() { controller.switchModifier = .command }
 

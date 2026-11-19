@@ -10,7 +10,12 @@ final class SwitchController {
     static let showDelay: TimeInterval = 0.05
     static let debugTiming = ProcessInfo.processInfo.environment["SWITCHER_DEBUG"] != nil
 
-    private struct AppInfo { let name: String; let icon: NSImage }
+    private struct AppInfo {
+        let name: String
+        let icon: NSImage
+        let element: AXUIElement   // the app itself, for app-only items
+        let launchOrder: Int
+    }
 
     private let store = WindowStore.shared
     private let view = SwitcherView()
@@ -25,9 +30,13 @@ final class SwitchController {
     private var pendingShow: DispatchWorkItem?
     /// When each window was last focused — the most-recently-used order across Spaces.
     private var lastFocused: [CGWindowID: CFTimeInterval] = [:]
+    /// When each app was last activated — orders the apps with no open windows.
+    private var lastActivated: [pid_t: CFTimeInterval] = [:]
+    private var launchCounter = 0
 
     private static let allSpacesKey = "ShowAllSpaces"
     private static let modifierKey = "SwitchModifier"
+    private static let windowlessKey = "ShowWindowlessApps"
 
     /// ⌥ Tab or ⌘ Tab. Persisted; Option by default. (`--command` / `--option` override it for testing.)
     var switchModifier: SwitchModifier {
@@ -58,6 +67,15 @@ final class SwitchController {
         }
     }
 
+    /// "Also show apps with no open windows" (⌘/⌥ Tab only). Persisted; off by default.
+    var showWindowlessApps: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.windowlessKey) || CommandLine.arguments.contains("--windowless") }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.windowlessKey)
+            NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
+        }
+    }
+
     var tapRunning: Bool { tap.isRunning }
     @discardableResult func startTap() -> Bool { tap.start() }
     func stopTap() { tap.stop() }
@@ -74,6 +92,7 @@ final class SwitchController {
         if showAllSpaces { store.setAllSpaces(true) }
         tap.setModifier(switchModifier)
         workspace.runningApplications.forEach(add)
+        seedActivationOrder()
 
         func app(_ note: Notification) -> NSRunningApplication? {
             note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
@@ -87,6 +106,7 @@ final class SwitchController {
         center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             guard let self, let a = app(n) else { return }
             if self.apps[a.processIdentifier] == nil { self.add(a) }   // apps can become "regular" after launch
+            self.lastActivated[a.processIdentifier] = CACurrentMediaTime()
             self.store.refresh(a.processIdentifier)
         }
         for name in [NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification] {
@@ -114,6 +134,21 @@ final class SwitchController {
         }
     }
 
+    /// Before any app has been activated while Switcher runs, approximate "most recently
+    /// used" from the window server's front-to-back stacking (all Spaces). Runs once at launch.
+    private func seedActivationOrder() {
+        let now = CACurrentMediaTime()
+        var rank = 0.0
+        let stack = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        for info in stack where (info[kCGWindowLayer as String] as? Int) == 0 {
+            guard let pid = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+                  lastActivated[pid] == nil else { continue }
+            rank += 1
+            lastActivated[pid] = now - 1000 - rank   // older than anything activated from now on
+        }
+        if let front = NSWorkspace.shared.frontmostApplication?.processIdentifier { lastActivated[front] = now }
+    }
+
     /// Re-attach AX observers, e.g. right after Accessibility permission is granted.
     func retrackAll() {
         apps.keys.forEach(store.track)
@@ -125,12 +160,15 @@ final class SwitchController {
         let base = app.icon ?? NSWorkspace.shared.icon(for: .application)
         let icon = (base.copy() as? NSImage) ?? base
         icon.size = NSSize(width: 128, height: 128)
-        apps[pid] = AppInfo(name: app.localizedName ?? "App", icon: icon)
+        launchCounter += 1
+        apps[pid] = AppInfo(name: app.localizedName ?? "App", icon: icon,
+                            element: AXUIElementCreateApplication(pid), launchOrder: launchCounter)
         store.track(pid)
     }
 
     private func remove(_ pid: pid_t) {
         guard apps.removeValue(forKey: pid) != nil else { return }
+        lastActivated[pid] = nil
         store.untrack(pid)
     }
 
@@ -163,7 +201,7 @@ final class SwitchController {
             }
             view.update(items: items, selection: selection)
         case .closeWindow:
-            guard sessionActive, mode == .windows, items.indices.contains(selection) else { return }
+            guard sessionActive, mode == .windows, items.indices.contains(selection), !items[selection].isAppOnly else { return }
             let item = items[selection]
             focusQueue.async {
                 var button: CFTypeRef?
@@ -178,14 +216,14 @@ final class SwitchController {
 
     /// Drops items (after quitting an app / closing a window) and keeps the session going.
     private func removeItems(where shouldRemove: (SwitchItem) -> Bool) {
-        let selectedID = items.indices.contains(selection) ? items[selection].windowID : nil
+        let selectedKey = items.indices.contains(selection) ? items[selection].key : nil
         let removedBefore = items[..<min(selection, items.count)].filter(shouldRemove).count
         items.removeAll(where: shouldRemove)
         guard !items.isEmpty else {
             tap.endSession()
             return end()
         }
-        if let selectedID, let still = items.firstIndex(where: { $0.windowID == selectedID }) {
+        if let selectedKey, let still = items.firstIndex(where: { $0.key == selectedKey }) {
             selection = still
         } else {
             selection = min(max(0, selection - removedBefore), items.count - 1)
@@ -232,7 +270,7 @@ final class SwitchController {
         guard sessionActive, items.indices.contains(index) else { return end() }
         let item = items[index]
         end()
-        lastFocused[item.windowID] = CACurrentMediaTime()
+        if !item.isAppOnly { lastFocused[item.windowID] = CACurrentMediaTime() }
         focus(item)
     }
 
@@ -254,11 +292,35 @@ final class SwitchController {
         switch mode {
         case .apps:
             var seen = Set<pid_t>()
-            return windows.filter { seen.insert($0.pid).inserted }
+            let withWindows = windows.filter { seen.insert($0.pid).inserted }
+            guard showWindowlessApps else { return withWindows }
+            // Order: apps with windows, then apps without, then the faded (minimized / hidden) ones.
+            let extra = windowlessApps(excluding: seen)
+            return withWindows.filter { $0.state == .normal } + extra.filter { $0.state == .normal }
+                + withWindows.filter { $0.state != .normal } + extra.filter { $0.state != .normal }
         case .windows:
             let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
             return windows.filter { $0.pid == front }
         }
+    }
+
+    /// Apps with no window in the list (Finder with its windows closed; in Current Space
+    /// mode, also apps whose windows are all on other Desktops), most recently activated first.
+    private func windowlessApps(excluding listed: Set<pid_t>) -> [SwitchItem] {
+        apps.filter { !listed.contains($0.key) }
+            .sorted { a, b in
+                switch (lastActivated[a.key], lastActivated[b.key]) {
+                case let (x?, y?): return x > y
+                case (.some, nil): return true
+                case (nil, .some): return false
+                case (nil, nil): return a.value.launchOrder < b.value.launchOrder
+                }
+            }
+            .map { pid, app in
+                let hidden = NSRunningApplication(processIdentifier: pid)?.isHidden ?? false
+                return SwitchItem(windowID: kCGNullWindowID, pid: pid, element: app.element, title: "",
+                                  appName: app.name, icon: app.icon, state: hidden ? .hidden : .normal)
+            }
     }
 
     /// Current Space: windows on screen, front-to-back (z-order ≈ most recently used).
@@ -341,6 +403,12 @@ final class SwitchController {
     private func focus(_ item: SwitchItem) {
         let app = NSRunningApplication(processIdentifier: item.pid)
         if item.state == .hidden { app?.unhide() }
+        if item.isAppOnly {
+            // No window to raise: activate the app like the built-in switcher does (Finder
+            // shows its menu bar; an app whose windows are on another Desktop moves you there).
+            app?.activate(options: [])
+            return
+        }
         focusQueue.async {
             if item.state == .minimized {
                 AXUIElementSetAttributeValue(item.element, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
@@ -362,7 +430,8 @@ final class SwitchController {
         print("Private APIs: \(PrivateAPI.summary)")
         print("Accessibility trusted: \(AXIsProcessTrusted())")
         let apps = buildItems(mode: .apps)
-        print("Option-Tab (\(apps.count) apps): " + apps.map(\.appName).joined(separator: " | "))
+        print("Option-Tab (\(apps.count) apps): " + apps.map { $0.appName + ($0.isAppOnly ? " (no windows)" : "") + ($0.state == .normal ? "" : " [\($0.state)]") }
+            .joined(separator: " | "))
         let windows = windowList()
         print("Windows (\(showAllSpaces ? "all Spaces" : "current Space"), \(windows.count)):")
         for item in windows {

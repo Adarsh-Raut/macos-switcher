@@ -10,6 +10,7 @@ final class SettingsWindow: NSWindow {
     private let commandKey = NSButton(radioButtonWithTitle: "Command   ⌘ Tab", target: nil, action: nil)
     private let currentSpace = NSButton(radioButtonWithTitle: "Current Space", target: nil, action: nil)
     private let allSpaces = NSButton(radioButtonWithTitle: "All Spaces", target: nil, action: nil)
+    private let windowlessApps = NSButton(checkboxWithTitle: "Also show apps with no open windows", target: nil, action: nil)
     private let launchAtLogin = NSButton(checkboxWithTitle: "Launch Switcher at login", target: nil, action: nil)
     private let shortcutList = NSStackView()
     private let stack = NSStackView()
@@ -30,13 +31,15 @@ final class SettingsWindow: NSWindow {
             button.action = #selector(spaceChanged)
         }
         allSpaces.isEnabled = PrivateAPI.supportsAllSpaces
+        windowlessApps.target = self
+        windowlessApps.action = #selector(windowlessChanged)
         launchAtLogin.target = self
         launchAtLogin.action = #selector(toggleLogin)
 
         let keyHint = Self.caption("Command takes over ⌘ Tab and ⌘ ` from the built-in switcher while Switcher is running. If you quit Switcher, the built-in one works again right away.")
         let spaceHint = Self.caption("All Spaces also lists windows on your other Desktops, tagged with the Desktop they're on. Choosing one moves you to that Desktop.")
-        keyHint.preferredMaxLayoutWidth = 300
-        spaceHint.preferredMaxLayoutWidth = 300
+        let windowlessHint = Self.caption("Like the built-in switcher, which lists Finder even when it has no window open. They appear after your other apps in the app switcher.")
+        for hint in [keyHint, spaceHint, windowlessHint] { hint.preferredMaxLayoutWidth = 300 }
 
         let form = NSGridView(views: [
             [Self.label("Shortcut key:"), optionKey],
@@ -45,6 +48,8 @@ final class SettingsWindow: NSWindow {
             [Self.label("Show windows from:"), currentSpace],
             [NSGridCell.emptyContentView, allSpaces],
             [NSGridCell.emptyContentView, spaceHint],
+            [NSGridCell.emptyContentView, windowlessApps],
+            [NSGridCell.emptyContentView, windowlessHint],
             [Self.label("Startup:"), launchAtLogin],
         ])
         form.rowSpacing = 8
@@ -52,7 +57,8 @@ final class SettingsWindow: NSWindow {
         form.column(at: 0).xPlacement = .trailing
         form.rowAlignment = .firstBaseline
         form.row(at: 3).topPadding = 14
-        form.row(at: 6).topPadding = 14
+        form.row(at: 6).topPadding = 10
+        form.row(at: 8).topPadding = 14
 
         shortcutList.orientation = .vertical
         shortcutList.alignment = .leading
@@ -95,6 +101,7 @@ final class SettingsWindow: NSWindow {
         commandKey.state = modifier == .command ? .on : .off
         currentSpace.state = controller.showAllSpaces ? .off : .on
         allSpaces.state = controller.showAllSpaces ? .on : .off
+        windowlessApps.state = controller.showWindowlessApps ? .on : .off
         launchAtLogin.state = SMAppService.mainApp.status == .enabled ? .on : .off
         rebuildShortcuts(for: modifier)
         // Resize to fit (the shortcut list changes length with the modifier).
@@ -131,6 +138,10 @@ final class SettingsWindow: NSWindow {
 
     @objc private func spaceChanged(_ sender: NSButton) {
         controller.showAllSpaces = sender === allSpaces
+    }
+
+    @objc private func windowlessChanged() {
+        controller.showWindowlessApps = windowlessApps.state == .on
     }
 
     @objc private func toggleLogin() {

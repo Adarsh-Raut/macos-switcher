@@ -11,6 +11,13 @@ struct SwitchItem {
     var state: State
     /// "Desktop 2" etc. for windows on another Space (All Spaces mode), else nil.
     var spaceLabel: String? = nil
+
+    /// An app with no open window here (Finder with every window closed, say). It has
+    /// no window ID, and `element` is the app's own AX element; choosing it activates the app.
+    var isAppOnly: Bool { windowID == kCGNullWindowID }
+
+    /// Identifies the item within one list (app-only items all share window ID 0).
+    var key: String { isAppOnly ? "app-\(pid)" : "win-\(windowID)" }
 }
 
 final class SwitcherPanel: NSPanel {

@@ -6,30 +6,9 @@ Last updated: 2026-11-19. This is the single place to pick work back up.
 
 ---
 
-## Next up (approved, not started)
+## Next up (approved)
 
-Do them in this order. Each one is independent of the others.
-
-### 1. Setting: show apps with no open windows
-Like native Cmd-Tab, which lists Finder even when it has no window.
-
-- **Setting:** Settings → under "Show windows from", a checkbox *"Also show apps with no open windows (like the built-in switcher)"*. Also add it to the menu bar menu. **Off by default.** Applies instantly, with no restart (every setting works this way today).
-- **Scope:** ⌘Tab / ⌥Tab (app mode) only. ⌘` / ⌥` (window mode) is unchanged.
-- **Placement:** after all apps that have windows, ordered by last activation (AltTab does the same). Full brightness, because they aren't minimized.
-- **Selecting one:** activate the app with no window, same as native. Finder then shows its menu bar and the desktop.
-- **⌘Q / ⌘H** (Command mode) work on these entries too.
-- **Current Space mode:** an app whose windows are all on other Desktops counts as "no windows here" and appears in this group. Selecting it lets macOS move to that app's Desktop, as native does.
-- **Exclude** Switcher itself and non-`.regular` apps (match the Dock).
-- **Implementation notes:**
-  - `SwitchItem` assumes a window (`windowID`, `element`). Allow an app-only item: no window ID, with the app's AX element. In `focus()`, an app-only item → `NSRunningApplication.activate()`.
-  - Track `lastActivated[pid]` from `NSWorkspace.didActivateApplicationNotification` (in `SwitchController`) to order this group.
-  - In `buildItems(mode: .apps)`: after the windowed apps, append each tracked app with no item yet.
-- **Tests:**
-  - Finder with no windows appears at the end; selecting it activates Finder.
-  - TextEdit with its window closed appears, and ⌘Q from the panel quits it.
-  - Combined with All Spaces, Current Space, Option mode and Command mode.
-  - Toggling live.
-  - Benchmarks unchanged.
+Do them in this order. Each one is independent of the others. Item 1 (apps with no windows) is done; see below.
 
 ### 2. ↓ in the app panel opens the selected app's windows
 Makes app switching and window switching one gesture. Native does this with ↓ (App Exposé); DockDoor shows the highlighted app's windows.
@@ -76,7 +55,8 @@ After the Mac is idle, building the list took ~16 ms instead of ~4 ms. `PrivateA
 - **Window mode (⌘/⌥ `):** the front app's windows, shown as icon + title, with the app name stripped from titles.
 - **Keys:** Tab / ⇧Tab / arrows move the selection. Releasing the modifier or Return switches. Esc cancels. Hover selects and click switches. A quick tap switches straight to the previous app without showing the panel.
 - **⌘Q / ⌘H / ⌘W** while the panel is open (Command mode only): quit or hide the selected app, or close the selected window.
-- Minimized windows and hidden apps are shown faded at the end. Apps with no windows are hidden (see item 1 above to make this optional).
+- Minimized windows and hidden apps are shown faded at the end.
+- **Apps with no open windows** (setting, off by default; app mode only): listed after the apps with windows, most recently activated first (seeded at launch from the window server's stacking order), before the faded items. Choosing one activates the app, like native. In Current Space mode this includes apps whose windows are all on other Desktops; choosing one moves you there. ⌘Q / ⌘H work on them. Debug flag: `--windowless`.
 
 **Look**
 - Horizontal panel measured from native Cmd-Tab on macOS 15: 128 pt icons, a 136 pt dark selection square, 133 pt pitch, ~20 pt panel radius.
@@ -86,6 +66,7 @@ After the Mac is idle, building the list took ~16 ms instead of ~4 ms. `PrivateA
 **Settings** (Settings window plus the menu bar menu; all apply instantly)
 - **Shortcut key:** Option (⌥Tab / ⌥`, default) or Command (⌘Tab / ⌘`, replacing native).
 - **Show windows from:** Current Space (default) or All Spaces. In All Spaces mode, windows on other Desktops get a "Desktop N" capsule tag above the tile, and selecting one moves to that Desktop.
+- **Also show apps with no open windows** (checkbox; also "Include Apps with No Windows" in the menu).
 - **Launch at login** (`SMAppService`).
 - Settings also opens by launching Switcher again from Spotlight. This is needed on notched MacBooks, where the menu bar icon can be hidden behind the notch (confirmed on the user's MacBook).
 
