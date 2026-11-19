@@ -8,19 +8,7 @@ Last updated: 2026-11-19. This is the single place to pick work back up.
 
 ## Next up (approved)
 
-Do them in this order. Each one is independent of the others. Item 1 (apps with no windows) is done; see below.
-
-### 2. ↓ in the app panel opens the selected app's windows
-Makes app switching and window switching one gesture. Native does this with ↓ (App Exposé); DockDoor shows the highlighted app's windows.
-
-- While the ⌘Tab / ⌥Tab panel is open: **↓** switches the panel in place to the *selected app's* windows, the same view as ⌘`. **↑** goes back to the app row with the same app selected. Releasing the modifier switches to the selected window.
-- **Today ↓/↑ act as "next/previous"** in `HotkeyTap` (`Key.down`, `Key.up`). Change them to emit new events, e.g. `.drillDown` / `.drillUp`, and keep ←/→ and Tab for moving.
-- **Controller:** store the app-level items, rebuild `items` as `windowList().filter { $0.pid == selectedPid }`, and call `view.prepare(…, style: .windows)` + `view.show()` (re-layout while visible). Remember the app selection so ↑ can restore it.
-- **Decide when building:** should ` (backtick) while the app panel is open also drill down? Native Cmd-Tab uses ` to move backwards (we verified this). Recommendation: keep ` as "backwards" for familiarity, and use ↓ for drilling down.
-- **Tests:**
-  - ↓ / ↑ / release on an app with 2–3 windows, including a window on another Desktop in All Spaces mode.
-  - Screenshots of both states.
-  - Benchmarks unchanged.
+Do them in this order. Each one is independent of the others. Items 1 (apps with no windows) and 2 (↓ drill-down) are done; see below.
 
 ### 3. Dock badges on icons
 E.g. the red "1" on System Settings, as native Cmd-Tab and BetterCmdTab show.
@@ -54,6 +42,7 @@ After the Mac is idle, building the list took ~16 ms instead of ~4 ms. `PrivateA
 - **App mode (⌘/⌥ Tab):** one icon per app, ordered most recent first. Selecting an app raises only its most recently used window (Pop!_OS behaviour).
 - **Window mode (⌘/⌥ `):** the front app's windows, shown as icon + title, with the app name stripped from titles.
 - **Keys:** Tab / ⇧Tab / arrows move the selection. Releasing the modifier or Return switches. Esc cancels. Hover selects and click switches. A quick tap switches straight to the previous app without showing the panel.
+- **↓ in the app panel** shows the selected app's windows in place (same view as ⌘`, including Desktop tags); **↑** goes back to the app row with the same app selected; releasing the modifier switches to the selected window. In ⌘` mode ↓/↑ still move the selection. ⌘W works after ↓; closing an app's last window (or ⌘Q) goes back to the app row. ` inside the app panel still steps (kept for familiarity).
 - **⌘Q / ⌘H / ⌘W** while the panel is open (Command mode only): quit or hide the selected app, or close the selected window.
 - Minimized windows and hidden apps are shown faded at the end.
 - **Apps with no open windows** (setting, off by default; app mode only): listed after the apps with windows, most recently activated first (seeded at launch from the window server's stacking order), before the faded items. Choosing one activates the app, like native. In Current Space mode this includes apps whose windows are all on other Desktops; choosing one moves you there. ⌘Q / ⌘H work on them. Debug flag: `--windowless`.
@@ -111,7 +100,7 @@ Build the tools once: `scripts/dev-tools/build-tools.sh` (output in `scripts/dev
   - `SWITCHER_DEBUG=1` logs timings.
   - `SWITCHER_APPEARANCE=light|dark` forces the panel appearance.
   - `SWITCHER_SHOW_SETTINGS=1` / `SWITCHER_SHOW_WELCOME=1` open those windows at launch.
-- **`keypost`:** synthetic keys and mouse, e.g. `keypost cmd+ tab sleep:400 shot:/path.png esc cmd-` (steps: `opt± cmd± shift±`, `tab grave esc q h w ret left right`, `sleep:MS`, `shot:PATH`, `move:X,Y`, `click:X,Y`).
+- **`keypost`:** synthetic keys and mouse, e.g. `keypost cmd+ tab sleep:400 shot:/path.png esc cmd-` (steps: `opt± cmd± shift±`, `tab grave esc q h w ret left right down up`, `sleep:MS`, `shot:PATH`, `move:X,Y`, `click:X,Y`).
 - **`bench`:**
   - `bench panel cmd Switcher 7` / `bench panel cmd Dock 7`: panel latency for ours vs native. The native Cmd-Tab panel is a Dock-owned layer-20 window.
   - `bench idlepanel cmd Switcher 45`: first press after 45 s idle.

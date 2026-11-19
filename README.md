@@ -6,17 +6,18 @@ A fast, minimal app and window switcher for macOS, styled like the built-in Cmd-
 |---|---|
 | **⌥ Tab** | Switch apps: one icon per app, most recently used first. Picking an app brings forward its most recently used window. |
 | **⌥ `** | Switch between the current app's windows, each shown with its title. |
-| Tab / ⇧Tab, arrow keys | Move the selection while holding ⌥ |
+| Tab / ⇧Tab, ← → | Move the selection while holding ⌥ |
+| ↓ / ↑ (in ⌥ Tab) | Show the selected app's windows / back to the apps |
 | Release ⌥, or Return | Switch to the selection |
 | Mouse hover / click | Select / switch |
 | Esc | Cancel |
 | ⌘Q / ⌘H (while open, Command mode) | Quit / hide the selected app |
-| ⌘W (while open, Command mode) | Close the selected window (⌘ ` only) |
+| ⌘W (while open, Command mode) | Close the selected window (⌘ `, or after ↓) |
 
 **Shortcut key** (Settings): **Option** gives ⌥ Tab / ⌥ ` (default), and **Command** gives ⌘ Tab / ⌘ `, replacing the built-in switcher. Every ⌥ above becomes ⌘ in Command mode. Quit, hide and close from the panel are Command-mode only, as in native Cmd-Tab.
 
 - **Show windows from: Current Space** (default) lists only this Desktop's windows. **All Spaces** also lists windows on your other Desktops. Each one gets a small "Desktop 2"-style tag above its tile, and choosing it moves you to that Desktop. Change this in Settings.
-- Apps with no open windows (e.g. Finder with no windows) are hidden.
+- Apps with no open windows (e.g. Finder with no windows) are hidden unless you turn on **Also show apps with no open windows** in Settings; they then appear after the other apps, like the built-in switcher.
 - Minimized windows and hidden apps appear faded at the end.
 - A quick ⌥ Tab tap switches straight to the previous app without showing the panel.
 
@@ -38,6 +39,7 @@ On first launch, Switcher asks for **Accessibility** access (System Settings →
 ```sh
 build/Switcher.app/Contents/MacOS/Switcher --list                 # print what ⌥ Tab would show
 build/Switcher.app/Contents/MacOS/Switcher --list --all-spaces    # same, including other Desktops
+build/Switcher.app/Contents/MacOS/Switcher --list --windowless    # also list apps with no windows
 SWITCHER_DEBUG=1 build/Switcher.app/Contents/MacOS/Switcher        # log timings
 SWITCHER_APPEARANCE=light build/Switcher.app/Contents/MacOS/Switcher   # force light/dark panel
 ```

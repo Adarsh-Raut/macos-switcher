@@ -117,6 +117,7 @@ final class SettingsWindow: NSWindow {
             ("Switch apps", "\(m) Tab"),
             ("Switch windows of the current app", "\(m) `"),
             ("Move the selection", "Tab   ⇧ Tab   ← →"),
+            ("Show the selected app's windows", "↓   (↑ to go back)"),
             ("Switch to the selection", "Release \(m), or click"),
             ("Cancel", "Esc"),
         ]

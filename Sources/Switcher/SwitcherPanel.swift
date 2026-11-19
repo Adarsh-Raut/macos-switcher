@@ -166,6 +166,12 @@ final class SwitcherView {
         panel.orderFrontRegardless()
     }
 
+    /// Switch between the app row and one app's windows while the panel may be on screen (↓ / ↑).
+    func restyle(items: [SwitchItem], selection: Int, style: Style) {
+        prepare(items: items, selection: selection, style: style)
+        if panel.isVisible { relayout() }
+    }
+
     /// Replace the items while the panel may be on screen (after Q / H / W).
     func update(items: [SwitchItem], selection: Int) {
         self.items = items

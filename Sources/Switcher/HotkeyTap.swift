@@ -17,6 +17,8 @@ enum SwitchModifier: String {
 enum TapEvent {
     case start(SwitchMode, backward: Bool)
     case step(backward: Bool)
+    /// ↓ / ↑: open the selected app's windows / go back to the apps (in ⌘` they just move).
+    case drillDown, drillUp
     case commit
     case cancel
     case quitApp, hideApp, closeWindow
@@ -135,10 +137,14 @@ final class HotkeyTap {
                 switch code {
                 case Key.tab, Key.grave, Key.isoSection:
                     emit(.step(backward: shift))
-                case Key.right, Key.down:
+                case Key.right:
                     emit(.step(backward: false))
-                case Key.left, Key.up:
+                case Key.left:
                     emit(.step(backward: true))
+                case Key.down:
+                    emit(.drillDown)
+                case Key.up:
+                    emit(.drillUp)
                 case Key.escape:
                     active = false
                     emit(.cancel)

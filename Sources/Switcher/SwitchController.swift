@@ -28,6 +28,8 @@ final class SwitchController {
     private var sessionActive = false
     private var mode: SwitchMode = .apps
     private var pendingShow: DispatchWorkItem?
+    /// While ↓ shows one app's windows: the app row and its selection, restored by ↑.
+    private var drilledFrom: (items: [SwitchItem], selection: Int)?
     /// When each window was last focused — the most-recently-used order across Spaces.
     private var lastFocused: [CGWindowID: CFTimeInterval] = [:]
     /// When each app was last activated — orders the apps with no open windows.
@@ -182,6 +184,13 @@ final class SwitchController {
             guard sessionActive, !items.isEmpty else { return }
             selection = (selection + (backward ? -1 : 1) + items.count) % items.count
             view.select(selection)
+        case .drillDown:
+            guard sessionActive else { return }
+            if drilledFrom != nil { return }
+            if mode == .apps { drillDown() } else { handle(.step(backward: false)) }
+        case .drillUp:
+            guard sessionActive else { return }
+            if drilledFrom != nil { drillUp() } else if mode == .windows { handle(.step(backward: true)) }
         case .commit:
             guard sessionActive else { return }
             commit(at: selection)
@@ -191,6 +200,7 @@ final class SwitchController {
             guard sessionActive, items.indices.contains(selection) else { return }
             let pid = items[selection].pid
             NSRunningApplication(processIdentifier: pid)?.terminate()
+            drilledFrom?.items.removeAll { $0.pid == pid }
             removeItems { $0.pid == pid }
         case .hideApp:
             guard sessionActive, items.indices.contains(selection) else { return }
@@ -219,6 +229,11 @@ final class SwitchController {
         let selectedKey = items.indices.contains(selection) ? items[selection].key : nil
         let removedBefore = items[..<min(selection, items.count)].filter(shouldRemove).count
         items.removeAll(where: shouldRemove)
+        if items.isEmpty, drilledFrom != nil {
+            // Closed the app's last window (or quit it) while viewing its windows: back to the apps.
+            drilledFrom?.items.removeAll(where: shouldRemove)
+            if drilledFrom?.items.isEmpty == false { return drillUp() }
+        }
         guard !items.isEmpty else {
             tap.endSession()
             return end()
@@ -231,8 +246,35 @@ final class SwitchController {
         view.update(items: items, selection: selection)
     }
 
+    /// ↓ in the app row: show the selected app's windows in place, like ⌘` for that app.
+    private func drillDown() {
+        guard items.indices.contains(selection) else { return }
+        let pid = items[selection].pid
+        let windows = windowList().filter { $0.pid == pid }
+        guard !windows.isEmpty else { return }   // an app with no windows: nothing to open
+        drilledFrom = (items, selection)
+        mode = .windows
+        items = windows
+        // As with ⌘`: if this is the app you're in, start on its next window.
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let firstIsCurrent = pid == front && windows[0].state == .normal && windows[0].spaceLabel == nil
+        selection = firstIsCurrent && windows.count > 1 ? 1 : 0
+        view.restyle(items: items, selection: selection, style: .windows)
+    }
+
+    /// ↑ while showing an app's windows: back to the app row, same app selected.
+    private func drillUp() {
+        guard let saved = drilledFrom else { return }
+        drilledFrom = nil
+        mode = .apps
+        items = saved.items
+        selection = min(saved.selection, items.count - 1)
+        view.restyle(items: items, selection: selection, style: .apps)
+    }
+
     private func begin(mode: SwitchMode, backward: Bool) {
         self.mode = mode
+        drilledFrom = nil
         let started = CACurrentMediaTime()
         items = buildItems(mode: mode)
         if Self.debugTiming {
@@ -280,6 +322,7 @@ final class SwitchController {
         view.hide()
         sessionActive = false
         items = []
+        drilledFrom = nil
     }
 
     // MARK: Window list

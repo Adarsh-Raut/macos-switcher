@@ -16,7 +16,7 @@ func mouse(_ type: CGEventType, _ p: CGPoint) {
     CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap)
     usleep(8000)
 }
-let keys: [String: CGKeyCode] = ["tab": 48, "grave": 50, "esc": 53, "q": 12, "h": 4, "w": 13, "ret": 36, "left": 123, "right": 124]
+let keys: [String: CGKeyCode] = ["tab": 48, "grave": 50, "esc": 53, "q": 12, "h": 4, "w": 13, "ret": 36, "left": 123, "right": 124, "down": 125, "up": 126]
 for step in CommandLine.arguments.dropFirst() {
     switch step {
     case "opt+": flags.insert(.maskAlternate); post(58, true, type: .flagsChanged)

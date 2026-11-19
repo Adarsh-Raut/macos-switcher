@@ -115,7 +115,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(Self.header("Shortcuts"))
-        for item in switchShortcutItems + selectionShortcutItems { menu.addItem(item) }
+        for item in switchShortcutItems { menu.addItem(item) }
+        menu.addItem(drillShortcutItem)
+        for item in selectionShortcutItems { menu.addItem(item) }
 
         menu.addItem(.separator())
         loginItem.target = self
@@ -134,6 +136,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Self.shortcut("Switch Apps", key: "\t"),
         Self.shortcut("Switch Windows of Current App", key: "`"),
     ]
+    /// ↓ in the app switcher opens the selected app's windows (no modifier: it's pressed inside the panel).
+    private lazy var drillShortcutItem: NSMenuItem = {
+        let item = Self.shortcut("Show Selected App's Windows", key: String(Character(UnicodeScalar(NSDownArrowFunctionKey)!)))
+        item.keyEquivalentModifierMask = []
+        return item
+    }()
     /// ⌘Q / ⌘H / ⌘W while the panel is open — Command mode only, like native Cmd-Tab.
     private lazy var selectionShortcutItems = [
         Self.header("While the Switcher Is Open"),
