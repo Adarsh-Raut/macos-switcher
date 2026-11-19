@@ -37,6 +37,8 @@ final class SwitchController {
     /// When each app was last activated — orders the apps with no open windows.
     private var lastActivated: [pid_t: CFTimeInterval] = [:]
     private var launchCounter = 0
+    /// "Desktop N" names by Space ID. Rebuilt when Spaces change, not on every ⌘Tab.
+    private var spaceNamesCache: [UInt64: String]?
 
     private static let allSpacesKey = "ShowAllSpaces"
     private static let modifierKey = "SwitchModifier"
@@ -67,6 +69,7 @@ final class SwitchController {
         set {
             UserDefaults.standard.set(newValue, forKey: Self.allSpacesKey)
             store.setAllSpaces(showAllSpaces)
+            refreshSpaceNames()
             NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
         }
     }
@@ -98,6 +101,7 @@ final class SwitchController {
         workspace.runningApplications.forEach(add)
         seedActivationOrder()
         dockBadges.refresh()
+        refreshSpaceNames()
 
         func app(_ note: Notification) -> NSRunningApplication? {
             note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
@@ -121,6 +125,13 @@ final class SwitchController {
         }
         center.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.store.refreshAll()
+            self?.refreshSpaceNames()
+        }
+        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.refreshSpaceNames()
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.refreshSpaceNames()
         }
 
         // Warm up the window-list path once so the very first Option-Tab is as fast as the rest.
@@ -152,6 +163,17 @@ final class SwitchController {
             lastActivated[pid] = now - 1000 - rank   // older than anything activated from now on
         }
         if let front = NSWorkspace.shared.frontmostApplication?.processIdentifier { lastActivated[front] = now }
+    }
+
+    /// Desktop numbers follow Mission Control's order, which macOS may rearrange right after
+    /// a Space switch — so rebuild now and once more a moment later.
+    private func refreshSpaceNames() {
+        guard showAllSpaces else { spaceNamesCache = nil; return }
+        spaceNamesCache = PrivateAPI.spaceNames()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, self.showAllSpaces else { return }
+            self.spaceNamesCache = PrivateAPI.spaceNames()
+        }
     }
 
     /// Re-attach AX observers, e.g. right after Accessibility permission is granted.
@@ -412,7 +434,15 @@ final class SwitchController {
             active.append(item(entry, app, .normal))
         }
 
-        let spaceNames = allSpaces ? PrivateAPI.spaceNames() : [:]
+        var spaceNames: [UInt64: String] = [:]
+        if allSpaces {
+            spaceNames = spaceNamesCache ?? PrivateAPI.spaceNames()
+            // A Desktop we haven't seen (e.g. just added in Mission Control): rebuild the names.
+            if snapshot.values.contains(where: { $0.contains { $0.spaceID.map { spaceNames[$0] == nil } ?? false } }) {
+                spaceNames = PrivateAPI.spaceNames()
+            }
+            spaceNamesCache = spaceNames
+        }
         let pids = snapshot.keys.sorted { (apps[$0]?.name ?? "") < (apps[$1]?.name ?? "") }
         for pid in pids {
             guard let app = apps[pid], let list = snapshot[pid] else { continue }

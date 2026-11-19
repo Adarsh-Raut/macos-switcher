@@ -8,13 +8,9 @@ Last updated: 2026-11-19. This is the single place to pick work back up.
 
 ## Next up (approved)
 
-Do them in this order. Each one is independent of the others. Items 1–3 (apps with no windows, ↓ drill-down, Dock badges) are done; see below.
+Do them in this order. Each one is independent of the others. 
 
-### 4. Cache Desktop names (small speed win)
-After the Mac is idle, building the list took ~16 ms instead of ~4 ms. `PrivateAPI.spaceNames()` runs on every ⌘Tab in All Spaces mode.
-
-- Compute it once at launch, then again on `NSWorkspace.activeSpaceDidChangeNotification` (and on screen-parameter changes). `windowList()` reads the cache.
-- **Test:** the `[timing] built … items` log (with `SWITCHER_DEBUG=1`) after idle should drop to a few ms.
+All four approved items are done (2026-11-19). Ideas for later: test full-screen apps and two monitors at once.
 
 ---
 
@@ -33,6 +29,7 @@ After the Mac is idle, building the list took ~16 ms instead of ~4 ms. `PrivateA
 - **Keys:** Tab / ⇧Tab / arrows move the selection. Releasing the modifier or Return switches. Esc cancels. Hover selects and click switches. A quick tap switches straight to the previous app without showing the panel.
 - **↓ in the app panel** shows the selected app's windows in place (same view as ⌘`, including Desktop tags); **↑** goes back to the app row with the same app selected; releasing the modifier switches to the selected window. In ⌘` mode ↓/↑ still move the selection. ⌘W works after ↓; closing an app's last window (or ⌘Q) goes back to the app row. ` inside the app panel still steps (kept for familiarity).
 - **Dock badges** on app icons in the app row (e.g. "1" on System Settings), read from the Dock's AX tree (`AXStatusLabel` per Dock item, matched by bundle path) on a background queue at launch and at the start of every app-switcher session (~1 ms warm; the panel updates if a badge changed, normally before it appears). No timer, so no idle cost. Size, position and color measured from native: 50 pt circle on a 128 pt icon, flush with the icon's right edge, 3 pt above it, P3 (218, 73, 58); wider text becomes a capsule. Tested with a throwaway app setting 3 → 12 → none.
+- **Desktop names are cached** and rebuilt on Space switches (again 1 s later, for macOS's automatic reordering), display changes, wake and the All Spaces toggle; an unknown Desktop triggers an immediate rebuild.
 - **⌘Q / ⌘H / ⌘W** while the panel is open (Command mode only): quit or hide the selected app, or close the selected window.
 - Minimized windows and hidden apps are shown faded at the end.
 - **Apps with no open windows** (setting, off by default; app mode only): listed after the apps with windows, most recently activated first (seeded at launch from the window server's stacking order), before the faded items. Choosing one activates the app, like native. In Current Space mode this includes apps whose windows are all on other Desktops; choosing one moves you there. ⌘Q / ⌘H work on them. Debug flag: `--windowless`.
@@ -74,7 +71,7 @@ Measured with `scripts/dev-tools/bench.swift` on the external 1920×1080 display
 | Panel appears, first press after 45 s idle | ~185 ms | **~75 ms** |
 | Quick tap: chosen window visibly on top | 57 ms | **55 ms** |
 | Extra latency per typed key (tap overhead) | – | ~0.2 ms |
-| Building the item list (debug log) | – | ~2–4 ms warm, ~16 ms after idle (→ item 4) |
+| Building the item list (debug log) | – | ~2–4 ms warm; ~3 ms after idle since Desktop names are cached (was ~16 ms) |
 
 Ruled out as causes of slowness: App Nap, and window-server surface reuse (prototype: no change).
 
