@@ -11,6 +11,8 @@ struct SwitchItem {
     var state: State
     /// "Desktop 2" etc. for windows on another Space (All Spaces mode), else nil.
     var spaceLabel: String? = nil
+    /// The app's Dock badge ("1", "12"…), shown on the icon in the app row.
+    var badge: String? = nil
 
     /// An app with no open window here (Finder with every window closed, say). It has
     /// no window ID, and `element` is the app's own AX element; choosing it activates the app.
@@ -356,6 +358,7 @@ private final class InteractionView: NSView {
 private final class TileView: NSView {
     private let icon = NSImageView()
     private let title = NSTextField(wrappingLabelWithString: "")
+    private let badge = DockBadgeView()
     private var style: SwitcherView.Style = .apps
     private var metrics: SwitcherView.Metrics?
     private var highlight: CGColor = NSColor.clear.cgColor
@@ -379,8 +382,10 @@ private final class TileView: NSView {
         title.maximumNumberOfLines = 2
         title.lineBreakMode = .byWordWrapping          // .byTruncatingTail would force a single line
         title.cell?.truncatesLastVisibleLine = true    // "…" on the 2nd line instead
+        badge.isHidden = true
         addSubview(icon)
         addSubview(title)
+        addSubview(badge)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -406,6 +411,10 @@ private final class TileView: NSView {
             title.font = .systemFont(ofSize: metrics.fontSize)
             title.stringValue = text
         }
+        // Badges only in the app row, like native ⌘Tab (each window tile would repeat it).
+        badge.text = style == .apps ? item.badge : nil
+        badge.isHidden = badge.text == nil
+        badge.alphaValue = dimmed ? 0.45 : 1
         isSelected = false
         needsLayout = true
     }
@@ -417,6 +426,16 @@ private final class TileView: NSView {
         case .apps:
             icon.frame = NSRect(x: (bounds.width - m.icon) / 2, y: (bounds.height - m.icon) / 2,
                                 width: m.icon, height: m.icon)
+            if !badge.isHidden {
+                // Measured from native ⌘Tab: a 50 pt circle on a 128 pt icon, flush with the
+                // icon's right edge and 3 pt above its top.
+                let scale = m.icon / 128
+                let size = badge.fittingSize(diameter: (50 * scale).rounded())
+                badge.frame = NSRect(x: (icon.frame.maxX - size.width).rounded(),
+                                     y: (icon.frame.maxY + 3 * scale - size.height).rounded(),
+                                     width: size.width, height: size.height)
+                badge.layoutLabel()
+            }
         case .windows:
             let top: CGFloat = 8
             icon.frame = NSRect(x: (bounds.width - m.icon) / 2, y: bounds.height - top - m.icon,
@@ -425,6 +444,54 @@ private final class TileView: NSView {
             title.frame = NSRect(x: 8, y: 6, width: bounds.width - 16, height: m.titleHeight)
         }
     }
+}
+
+/// The red Dock badge on an app icon: a circle for one character, a capsule for more.
+private final class DockBadgeView: NSView {
+    private let label = NSTextField(labelWithString: "")
+    private var font = NSFont.systemFont(ofSize: 25)
+
+    var text: String? {
+        didSet { label.stringValue = text ?? "" }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerCurve = .continuous
+        label.alignment = .center
+        label.textColor = .white
+        label.lineBreakMode = .byClipping
+        addSubview(label)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func fittingSize(diameter: CGFloat) -> NSSize {
+        font = .systemFont(ofSize: (diameter / 2).rounded())
+        label.font = font
+        let textWidth = ((text ?? "") as NSString).size(withAttributes: [.font: font]).width
+        return NSSize(width: max(diameter, (textWidth + diameter * 0.55).rounded(.up)), height: diameter)
+    }
+
+    /// Called right after the frame is set.
+    func layoutLabel() {
+        layer?.cornerRadius = bounds.height / 2
+        let h = label.intrinsicContentSize.height
+        label.frame = NSRect(x: 0, y: ((bounds.height - h) / 2).rounded(), width: bounds.width, height: h)
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        super.updateLayer()
+        layer?.backgroundColor = Self.fill.cgColor
+    }
+
+    /// The native ⌘Tab badge red, sampled from a screenshot (Display P3).
+    private static let fill = NSColor(displayP3Red: 218 / 255, green: 73 / 255, blue: 58 / 255, alpha: 1)
 }
 
 /// Small capsule tag ("Desktop 2") marking a window that lives on another Space.

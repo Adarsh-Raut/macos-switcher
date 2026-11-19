@@ -15,9 +15,11 @@ final class SwitchController {
         let icon: NSImage
         let element: AXUIElement   // the app itself, for app-only items
         let launchOrder: Int
+        let bundlePath: String?    // matches the app to its Dock item (for badges)
     }
 
     private let store = WindowStore.shared
+    private let dockBadges = DockBadges()
     private let view = SwitcherView()
     private lazy var tap = HotkeyTap { [weak self] event in self?.handle(event) }
     private let focusQueue = DispatchQueue(label: "switcher.focus", qos: .userInteractive)
@@ -95,6 +97,7 @@ final class SwitchController {
         tap.setModifier(switchModifier)
         workspace.runningApplications.forEach(add)
         seedActivationOrder()
+        dockBadges.refresh()
 
         func app(_ note: Notification) -> NSRunningApplication? {
             note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
@@ -164,7 +167,8 @@ final class SwitchController {
         icon.size = NSSize(width: 128, height: 128)
         launchCounter += 1
         apps[pid] = AppInfo(name: app.localizedName ?? "App", icon: icon,
-                            element: AXUIElementCreateApplication(pid), launchOrder: launchCounter)
+                            element: AXUIElementCreateApplication(pid), launchOrder: launchCounter,
+                            bundlePath: app.bundleURL?.standardizedFileURL.path)
         store.track(pid)
     }
 
@@ -286,6 +290,11 @@ final class SwitchController {
             return
         }
         sessionActive = true
+        if mode == .apps {
+            // Badges come from the cache; re-read the Dock now (~1 ms, background) and
+            // update the panel if anything changed — usually before it's even on screen.
+            dockBadges.refresh { [weak self] in self?.reapplyBadges() }
+        }
 
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let firstIsCurrent = items[0].pid == front && items[0].state == .normal && items[0].spaceLabel == nil
@@ -306,6 +315,16 @@ final class SwitchController {
         }
         pendingShow = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.showDelay, execute: work)
+    }
+
+    private func reapplyBadges() {
+        guard sessionActive, mode == .apps, drilledFrom == nil else { return }
+        for i in items.indices { items[i].badge = badge(for: items[i].pid) }
+        view.update(items: items, selection: selection)
+    }
+
+    private func badge(for pid: pid_t) -> String? {
+        dockBadges.badge(forBundlePath: apps[pid]?.bundlePath)
     }
 
     private func commit(at index: Int) {
@@ -362,7 +381,8 @@ final class SwitchController {
             .map { pid, app in
                 let hidden = NSRunningApplication(processIdentifier: pid)?.isHidden ?? false
                 return SwitchItem(windowID: kCGNullWindowID, pid: pid, element: app.element, title: "",
-                                  appName: app.name, icon: app.icon, state: hidden ? .hidden : .normal)
+                                  appName: app.name, icon: app.icon, state: hidden ? .hidden : .normal,
+                                  badge: badge(for: pid))
             }
     }
 
@@ -425,7 +445,8 @@ final class SwitchController {
     private func item(_ e: WindowEntry, _ app: AppInfo, _ state: SwitchItem.State, spaceLabel: String? = nil) -> SwitchItem {
         SwitchItem(windowID: e.windowID, pid: e.pid, element: e.element,
                    title: Self.cleanTitle(e.title, appName: app.name),
-                   appName: app.name, icon: app.icon, state: state, spaceLabel: spaceLabel)
+                   appName: app.name, icon: app.icon, state: state, spaceLabel: spaceLabel,
+                   badge: dockBadges.badge(forBundlePath: app.bundlePath))
     }
 
     /// "Daily Standup - Google Docs - Google Chrome – Profile" -> "Daily Standup - Google Docs"
@@ -470,10 +491,12 @@ final class SwitchController {
     /// `Switcher --list`: print what Option-Tab would show right now.
     func debugPrint() {
         store.waitUntilIdle()
+        dockBadges.refresh()
+        dockBadges.waitUntilIdle()
         print("Private APIs: \(PrivateAPI.summary)")
         print("Accessibility trusted: \(AXIsProcessTrusted())")
         let apps = buildItems(mode: .apps)
-        print("Option-Tab (\(apps.count) apps): " + apps.map { $0.appName + ($0.isAppOnly ? " (no windows)" : "") + ($0.state == .normal ? "" : " [\($0.state)]") }
+        print("Option-Tab (\(apps.count) apps): " + apps.map { $0.appName + ($0.isAppOnly ? " (no windows)" : "") + ($0.badge.map { " (badge \($0))" } ?? "") + ($0.state == .normal ? "" : " [\($0.state)]") }
             .joined(separator: " | "))
         let windows = windowList()
         print("Windows (\(showAllSpaces ? "all Spaces" : "current Space"), \(windows.count)):")

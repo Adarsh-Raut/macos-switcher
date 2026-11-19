@@ -18,6 +18,7 @@ A fast, minimal app and window switcher for macOS, styled like the built-in Cmd-
 
 - **Show windows from: Current Space** (default) lists only this Desktop's windows. **All Spaces** also lists windows on your other Desktops. Each one gets a small "Desktop 2"-style tag above its tile, and choosing it moves you to that Desktop. Change this in Settings.
 - Apps with no open windows (e.g. Finder with no windows) are hidden unless you turn on **Also show apps with no open windows** in Settings; they then appear after the other apps, like the built-in switcher.
+- App icons show their Dock badge (unread counts and the like), as in the built-in switcher.
 - Minimized windows and hidden apps appear faded at the end.
 - A quick ⌥ Tab tap switches straight to the previous app without showing the panel.
 

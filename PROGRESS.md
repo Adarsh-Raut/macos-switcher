@@ -8,18 +8,7 @@ Last updated: 2026-11-19. This is the single place to pick work back up.
 
 ## Next up (approved)
 
-Do them in this order. Each one is independent of the others. Items 1 (apps with no windows) and 2 (↓ drill-down) are done; see below.
-
-### 3. Dock badges on icons
-E.g. the red "1" on System Settings, as native Cmd-Tab and BetterCmdTab show.
-
-- **Source:** the Dock's accessibility tree. Each Dock item (`AXDockItem`) exposes its badge text via the `AXStatusLabel` attribute. Read it on the AX background thread, never in the hotkey path.
-- **Keeping it fresh:** refresh on app activation and on a slow timer (~2 s), or observe the Dock's AX notifications if they fire for badge changes (check when building). Cache `[bundleID: badgeText]`.
-- **UI:** a red capsule at the icon's top-right, sized and placed like native. Measure it from a native ⌘Tab screenshot the same way we measured the panel.
-- **Tests:**
-  - The badge matches the Dock's badge for System Settings or Mail.
-  - The badge disappears when cleared.
-  - Benchmarks unchanged.
+Do them in this order. Each one is independent of the others. Items 1–3 (apps with no windows, ↓ drill-down, Dock badges) are done; see below.
 
 ### 4. Cache Desktop names (small speed win)
 After the Mac is idle, building the list took ~16 ms instead of ~4 ms. `PrivateAPI.spaceNames()` runs on every ⌘Tab in All Spaces mode.
@@ -43,6 +32,7 @@ After the Mac is idle, building the list took ~16 ms instead of ~4 ms. `PrivateA
 - **Window mode (⌘/⌥ `):** the front app's windows, shown as icon + title, with the app name stripped from titles.
 - **Keys:** Tab / ⇧Tab / arrows move the selection. Releasing the modifier or Return switches. Esc cancels. Hover selects and click switches. A quick tap switches straight to the previous app without showing the panel.
 - **↓ in the app panel** shows the selected app's windows in place (same view as ⌘`, including Desktop tags); **↑** goes back to the app row with the same app selected; releasing the modifier switches to the selected window. In ⌘` mode ↓/↑ still move the selection. ⌘W works after ↓; closing an app's last window (or ⌘Q) goes back to the app row. ` inside the app panel still steps (kept for familiarity).
+- **Dock badges** on app icons in the app row (e.g. "1" on System Settings), read from the Dock's AX tree (`AXStatusLabel` per Dock item, matched by bundle path) on a background queue at launch and at the start of every app-switcher session (~1 ms warm; the panel updates if a badge changed, normally before it appears). No timer, so no idle cost. Size, position and color measured from native: 50 pt circle on a 128 pt icon, flush with the icon's right edge, 3 pt above it, P3 (218, 73, 58); wider text becomes a capsule. Tested with a throwaway app setting 3 → 12 → none.
 - **⌘Q / ⌘H / ⌘W** while the panel is open (Command mode only): quit or hide the selected app, or close the selected window.
 - Minimized windows and hidden apps are shown faded at the end.
 - **Apps with no open windows** (setting, off by default; app mode only): listed after the apps with windows, most recently activated first (seeded at launch from the window server's stacking order), before the faded items. Choosing one activates the app, like native. In Current Space mode this includes apps whose windows are all on other Desktops; choosing one moves you there. ⌘Q / ⌘H work on them. Debug flag: `--windowless`.
