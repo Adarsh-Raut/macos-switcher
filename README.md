@@ -14,7 +14,7 @@ A fast, minimal app and window switcher for macOS, styled like the built-in Cmd-
 | ⌘Q / ⌘H (while open, Command mode) | Quit / hide the selected app |
 | ⌘W (while open, Command mode) | Close the selected window (⌘ `, or after ↓) |
 
-**Shortcut key** (Settings): **Option** gives ⌥ Tab / ⌥ ` (default), and **Command** gives ⌘ Tab / ⌘ `, replacing the built-in switcher. Every ⌥ above becomes ⌘ in Command mode. Quit, hide and close from the panel are Command-mode only, as in native Cmd-Tab.
+**Shortcut key** (Settings): **Option** gives ⌥ Tab / ⌥ ` (default), and **Command** gives ⌘ Tab / ⌘ `, replacing the built-in switcher. Every ⌥ above becomes ⌘ in Command mode. Quit, hide and close from the panel are Command-mode only, as in native Cmd-Tab. In Command mode you can also turn on **Use the built-in macOS switcher for ⌘ Tab**: ⌘ Tab then opens the standard macOS app switcher and Switcher handles only ⌘ ` for windows.
 
 - **Show windows from: Current Space** (default) lists only this Desktop's windows. **All Spaces** also lists windows on your other Desktops. Each one gets a small "Desktop 2"-style tag above its tile, and choosing it moves you to that Desktop. Change this in Settings.
 - Apps with no open windows (e.g. Finder with no windows) are hidden unless you turn on **Also show apps with no open windows** in Settings; they then appear after the other apps, like the built-in switcher.
@@ -41,6 +41,7 @@ On first launch, Switcher asks for **Accessibility** access (System Settings →
 build/Switcher.app/Contents/MacOS/Switcher --list                 # print what ⌥ Tab would show
 build/Switcher.app/Contents/MacOS/Switcher --list --all-spaces    # same, including other Desktops
 build/Switcher.app/Contents/MacOS/Switcher --list --windowless    # also list apps with no windows
+build/Switcher.app/Contents/MacOS/Switcher --command --native-apps # ⌘Tab goes to macOS, Switcher keeps ⌘`
 SWITCHER_DEBUG=1 build/Switcher.app/Contents/MacOS/Switcher        # log timings
 SWITCHER_TEST_APPS=TextEdit,Xcode build/Switcher.app/Contents/MacOS/Switcher   # test mode: only these apps exist
 SWITCHER_APPEARANCE=light build/Switcher.app/Contents/MacOS/Switcher   # force light/dark panel

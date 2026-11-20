@@ -52,6 +52,11 @@ final class HotkeyTap {
     private var active = false
     private var swallowedKeyUps = Set<Int64>()
     private var modifier: SwitchModifier = .option
+    /// "Use the built-in switcher for ⌘ Tab": in Command mode ⌘Tab passes through to macOS.
+    private var nativeApps = false
+    /// True from a passed-through ⌘Tab until ⌘ is released, i.e. while the native panel is
+    /// up. In it ` moves the selection backwards, so our ⌘` must not open on top of it.
+    private var nativeSessionActive = false
 
     private(set) var isRunning = false   // main-thread view
 
@@ -95,6 +100,7 @@ final class HotkeyTap {
         thread.sync { [self] in
             if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
             if active { active = false; emit(.cancel) }
+            nativeSessionActive = false
             swallowedKeyUps.removeAll()
         }
         isRunning = false
@@ -105,6 +111,16 @@ final class HotkeyTap {
             guard modifier != newValue else { return }
             if active { active = false; emit(.cancel) }
             modifier = newValue
+            nativeSessionActive = false
+        }
+    }
+
+    func setNativeAppSwitcher(_ on: Bool) {
+        thread.async { [self] in
+            guard nativeApps != on else { return }
+            if active { active = false; emit(.cancel) }
+            nativeApps = on
+            nativeSessionActive = false
         }
     }
 
@@ -125,6 +141,7 @@ final class HotkeyTap {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             if active { active = false; emit(.cancel) }
+            nativeSessionActive = false
             return pass
 
         case .keyDown:
@@ -163,12 +180,18 @@ final class HotkeyTap {
 
             guard flags.contains(modifier.flag), flags.intersection(modifier.conflicting).isEmpty else { return pass }
 
+            let passAppKey = nativeApps && modifier == .command
             switch code {
+            case Key.tab where passAppKey:
+                nativeSessionActive = true
+                return pass
             case Key.tab:
                 active = true
                 swallowedKeyUps.insert(code)
                 emit(.start(.apps, backward: shift))
                 return nil
+            case _ where nativeSessionActive && (code == Key.grave || code == Key.isoSection):
+                return pass
             case Key.grave, Key.isoSection:
                 active = true
                 swallowedKeyUps.insert(code)
@@ -184,6 +207,7 @@ final class HotkeyTap {
             return pass
 
         case .flagsChanged:
+            if nativeSessionActive && !event.flags.contains(modifier.flag) { nativeSessionActive = false }
             if active && !event.flags.contains(modifier.flag) {
                 active = false
                 emit(.commit)

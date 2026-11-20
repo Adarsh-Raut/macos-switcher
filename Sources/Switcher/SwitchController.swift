@@ -50,6 +50,7 @@ final class SwitchController {
     private static let allSpacesKey = "ShowAllSpaces"
     private static let modifierKey = "SwitchModifier"
     private static let windowlessKey = "ShowWindowlessApps"
+    private static let nativeAppsKey = "UseNativeAppSwitcher"
 
     /// ⌥ Tab or ⌘ Tab. Persisted; Option by default. (`--command` / `--option` override it for testing.)
     var switchModifier: SwitchModifier {
@@ -90,6 +91,17 @@ final class SwitchController {
         }
     }
 
+    /// "Use the built-in macOS switcher for ⌘ Tab" (Command mode only; Switcher keeps ⌘ `).
+    /// Persisted; off by default.
+    var useNativeAppSwitcher: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.nativeAppsKey) || CommandLine.arguments.contains("--native-apps") }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.nativeAppsKey)
+            tap.setNativeAppSwitcher(useNativeAppSwitcher)
+            NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
+        }
+    }
+
     var tapRunning: Bool { tap.isRunning }
     @discardableResult func startTap() -> Bool { tap.start() }
     func stopTap() { tap.stop() }
@@ -105,6 +117,7 @@ final class SwitchController {
         }
         if showAllSpaces { store.setAllSpaces(true) }
         tap.setModifier(switchModifier)
+        tap.setNativeAppSwitcher(useNativeAppSwitcher)
         if let names = Self.testApps { NSLog("TEST MODE: only listing %@", names.sorted().joined(separator: ", ")) }
         workspace.runningApplications.forEach(add)
         seedActivationOrder()

@@ -92,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let menu = NSMenu()
         menu.delegate = self
+        menu.autoenablesItems = false   // so isEnabled set in updateMenuItems takes effect
         statusLine.isEnabled = false
         menu.addItem(statusLine)
         permissionItem.target = self
@@ -103,6 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         commandKeyItem.target = self
         menu.addItem(optionKeyItem)
         menu.addItem(commandKeyItem)
+        nativeAppsItem.target = self
+        menu.addItem(nativeAppsItem)
 
         menu.addItem(.separator())
         menu.addItem(Self.header("Show Windows From"))
@@ -132,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private let optionKeyItem = NSMenuItem(title: "Option  (⌥ Tab)", action: #selector(chooseOption), keyEquivalent: "")
     private let commandKeyItem = NSMenuItem(title: "Command  (⌘ Tab)", action: #selector(chooseCommand), keyEquivalent: "")
+    private let nativeAppsItem = NSMenuItem(title: "Use Built-in ⌘Tab for Apps", action: #selector(toggleNativeApps), keyEquivalent: "")
     private lazy var switchShortcutItems = [
         Self.shortcut("Switch Apps", key: "\t"),
         Self.shortcut("Switch Windows of Current App", key: "`"),
@@ -176,6 +180,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         for item in selectionShortcutItems { item.isHidden = modifier != .command }
 
+        nativeAppsItem.state = controller.useNativeAppSwitcher ? .on : .off
+        nativeAppsItem.isEnabled = modifier == .command
+        let native = modifier == .command && controller.useNativeAppSwitcher
+        drillShortcutItem.isHidden = native
+        switchShortcutItems[0].title = native ? "Switch Apps (Built-in)" : "Switch Apps"
+
         let all = controller.showAllSpaces
         currentSpaceItem.state = all ? .off : .on
         allSpacesItem.state = all ? .on : .off
@@ -187,6 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func chooseCurrentSpace() { controller.showAllSpaces = false }
     @objc private func chooseAllSpaces() { controller.showAllSpaces = true }
     @objc private func toggleWindowless() { controller.showWindowlessApps.toggle() }
+    @objc private func toggleNativeApps() { controller.useNativeAppSwitcher.toggle() }
     @objc private func chooseOption() { controller.switchModifier = .option }
     @objc private func chooseCommand() { controller.switchModifier = .command }
 

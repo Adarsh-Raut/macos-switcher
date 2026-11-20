@@ -45,6 +45,7 @@ All four approved items are done (2026-11-19). On 2026-11-20: fixed Xcode disapp
 
 **Settings** (Settings window plus the menu bar menu; all apply instantly)
 - **Shortcut key:** Option (⌥Tab / ⌥`, default) or Command (⌘Tab / ⌘`, replacing native).
+- **Use the built-in macOS switcher for ⌘Tab** (Command mode only, off by default; disabled in Option mode): the tap passes ⌘Tab through and Switcher keeps only ⌘`. While the native panel is up (from the passed ⌘Tab until ⌘ is released) the tap also passes ` through, because in the native panel ` moves the selection backwards and ours must not open on top. Debug flag: `--native-apps`.
 - **Show windows from:** Current Space (default) or All Spaces. In All Spaces mode, windows on other Desktops get a "Desktop N" capsule tag above the tile, and selecting one moves to that Desktop.
 - **Also show apps with no open windows** (checkbox; also "Include Apps with No Windows" in the menu).
 - **Launch at login** (`SMAppService`).
@@ -87,6 +88,7 @@ Build the tools once: `scripts/dev-tools/build-tools.sh` (output in `scripts/dev
 - **Flags and environment variables:**
   - `--command` / `--option` force the shortcut key.
   - `--all-spaces` forces All Spaces.
+  - `--native-apps` passes ⌘Tab to macOS (Command mode).
   - `--list` prints the lists and exits.
   - `SWITCHER_DEBUG=1` logs timings.
   - `SWITCHER_TEST_APPS=TextEdit,Firefox,Xcode` (comma-separated app names): Switcher behaves as if no other apps exist. Always use it for UI tests; it guarantees tests can't reach the user's apps.
