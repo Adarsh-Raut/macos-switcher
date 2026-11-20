@@ -8,6 +8,13 @@ final class SwitchController {
     /// Delay before the panel appears. A quick Option-Tab tap-and-release switches
     /// without the panel flashing on screen; holding Option shows it after this.
     static let showDelay: TimeInterval = 0.05
+    /// Test-only app allowlist (`SWITCHER_TEST_APPS=TextEdit,Xcode`): Switcher ignores every other
+    /// app, so automated UI tests can never list, focus, hide, quit or close the user's real apps.
+    static let testApps: Set<String>? = {
+        let names = (ProcessInfo.processInfo.environment["SWITCHER_TEST_APPS"] ?? "")
+            .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return names.isEmpty ? nil : Set(names)
+    }()
     static let debugTiming = ProcessInfo.processInfo.environment["SWITCHER_DEBUG"] != nil
 
     private struct AppInfo {
@@ -98,6 +105,7 @@ final class SwitchController {
         }
         if showAllSpaces { store.setAllSpaces(true) }
         tap.setModifier(switchModifier)
+        if let names = Self.testApps { NSLog("TEST MODE: only listing %@", names.sorted().joined(separator: ", ")) }
         workspace.runningApplications.forEach(add)
         seedActivationOrder()
         dockBadges.refresh()
@@ -181,9 +189,14 @@ final class SwitchController {
         apps.keys.forEach(store.track)
     }
 
+    private func isAllowedInTests(_ name: String) -> Bool {
+        Self.testApps.map { $0.contains(name) } ?? true
+    }
+
     private func add(_ app: NSRunningApplication) {
         let pid = app.processIdentifier
         guard app.activationPolicy == .regular, pid != getpid(), apps[pid] == nil else { return }
+        guard isAllowedInTests(app.localizedName ?? "App") else { return }
         let base = app.icon ?? NSWorkspace.shared.icon(for: .application)
         let icon = (base.copy() as? NSImage) ?? base
         icon.size = NSSize(width: 128, height: 128)
@@ -224,12 +237,14 @@ final class SwitchController {
             end()
         case .quitApp:
             guard sessionActive, items.indices.contains(selection) else { return }
+            guard isAllowedInTests(items[selection].appName) else { return }
             let pid = items[selection].pid
             NSRunningApplication(processIdentifier: pid)?.terminate()
             drilledFrom?.items.removeAll { $0.pid == pid }
             removeItems { $0.pid == pid }
         case .hideApp:
             guard sessionActive, items.indices.contains(selection) else { return }
+            guard isAllowedInTests(items[selection].appName) else { return }
             let pid = items[selection].pid
             NSRunningApplication(processIdentifier: pid)?.hide()
             for i in items.indices where items[i].pid == pid && items[i].state == .normal {
@@ -239,6 +254,7 @@ final class SwitchController {
         case .closeWindow:
             guard sessionActive, mode == .windows, items.indices.contains(selection), !items[selection].isAppOnly else { return }
             let item = items[selection]
+            guard isAllowedInTests(item.appName) else { return }
             focusQueue.async {
                 var button: CFTypeRef?
                 if AXUIElementCopyAttributeValue(item.element, kAXCloseButtonAttribute as CFString, &button) == .success,
@@ -495,6 +511,7 @@ final class SwitchController {
     // MARK: Focus
 
     private func focus(_ item: SwitchItem) {
+        guard isAllowedInTests(item.appName) else { return }
         let app = NSRunningApplication(processIdentifier: item.pid)
         if item.state == .hidden { app?.unhide() }
         if item.isAppOnly {

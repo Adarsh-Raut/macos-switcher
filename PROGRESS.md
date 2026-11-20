@@ -1,6 +1,6 @@
 # Switcher: Progress & Roadmap
 
-Last updated: 2026-11-19. This is the single place to pick work back up.
+Last updated: 2026-11-20. This is the single place to pick work back up.
 
 **Ground rule for all future work: no speed regressions.** Before and after every change, run the benchmarks in [Testing](#how-we-test) and compare them with the [baseline numbers](#performance-baseline).
 
@@ -10,7 +10,9 @@ Last updated: 2026-11-19. This is the single place to pick work back up.
 
 Do them in this order. Each one is independent of the others. 
 
-All four approved items are done (2026-11-19). Ideas for later: test full-screen apps and two monitors at once.
+All four approved items are done (2026-11-19). On 2026-11-20: fixed Xcode disappearing from ⌘Tab (see below), added a test-only app allowlist, and ran a full end-to-end test pass (only test apps), including full-screen apps and the menu bar menu.
+
+**Still open:** test with two monitors at once (needs the external monitor plugged in).
 
 ---
 
@@ -30,6 +32,8 @@ All four approved items are done (2026-11-19). Ideas for later: test full-screen
 - **↓ in the app panel** shows the selected app's windows in place (same view as ⌘`, including Desktop tags); **↑** goes back to the app row with the same app selected; releasing the modifier switches to the selected window. In ⌘` mode ↓/↑ still move the selection. ⌘W works after ↓; closing an app's last window (or ⌘Q) goes back to the app row. ` inside the app panel still steps (kept for familiarity).
 - **Dock badges** on app icons in the app row (e.g. "1" on System Settings), read from the Dock's AX tree (`AXStatusLabel` per Dock item, matched by bundle path) on a background queue at launch and at the start of every app-switcher session (~1 ms warm; the panel updates if a badge changed, normally before it appears). No timer, so no idle cost. Size, position and color measured from native: 50 pt circle on a 128 pt icon, flush with the icon's right edge, 3 pt above it, P3 (218, 73, 58); wider text becomes a capsule. Tested with a throwaway app setting 3 → 12 → none.
 - **Desktop names are cached** and rebuilt on Space switches (again 1 s later, for macOS's automatic reordering), display changes, wake and the All Spaces toggle; an unknown Desktop triggers an immediate rebuild.
+- **Which windows count:** standard windows, dialog windows (`AXDialog`, e.g. Xcode's Settings), and `AXUnknown` windows with a title and at least 100×100 pt (e.g. Xcode's Welcome window). Floating palettes and system alerts are excluded. Before 2026-11-20 only standard windows counted, so Xcode vanished from ⌘Tab when Settings (with the Apple ID sign-in sheet) was its only window. The other-Desktop search also requires `AXRole = AXWindow` for non-standard kinds, because parts of a window (toolbars) report the window's ID too.
+- **Full-screen windows** are listed in All Spaces mode with a "Full Screen" tag; choosing one moves to that Space (tested).
 - **⌘Q / ⌘H / ⌘W** while the panel is open (Command mode only): quit or hide the selected app, or close the selected window.
 - Minimized windows and hidden apps are shown faded at the end.
 - **Apps with no open windows** (setting, off by default; app mode only): listed after the apps with windows, most recently activated first (seeded at launch from the window server's stacking order), before the faded items. Choosing one activates the app, like native. In Current Space mode this includes apps whose windows are all on other Desktops; choosing one moves you there. ⌘Q / ⌘H work on them. Debug flag: `--windowless`.
@@ -85,8 +89,11 @@ Build the tools once: `scripts/dev-tools/build-tools.sh` (output in `scripts/dev
   - `--all-spaces` forces All Spaces.
   - `--list` prints the lists and exits.
   - `SWITCHER_DEBUG=1` logs timings.
+  - `SWITCHER_TEST_APPS=TextEdit,Firefox,Xcode` (comma-separated app names): Switcher behaves as if no other apps exist. Always use it for UI tests; it guarantees tests can't reach the user's apps.
   - `SWITCHER_APPEARANCE=light|dark` forces the panel appearance.
   - `SWITCHER_SHOW_SETTINGS=1` / `SWITCHER_SHOW_WELCOME=1` open those windows at launch.
+- **Test apps only:** run UI tests with `SWITCHER_TEST_APPS=TextEdit,Firefox,Xcode` (add Terminal only for benchmarks, which send nothing but ⌘Tab). For Firefox use a throwaway profile: `/Applications/Firefox.app/Contents/MacOS/firefox -no-remote -profile <scratch dir>`. Refresh the test copy without resetting permission: `swift build -c release --arch arm64`, copy the binary into `build/Switcher.app/Contents/MacOS/`, `codesign -f -s - build/Switcher.app` (no `build.sh`).
+- **`axwins <App>`:** an app's AX windows (role, subrole, modal, sheets) next to its window-server windows. Use it when a window is missing from the switcher.
 - **`keypost`:** synthetic keys and mouse, e.g. `keypost cmd+ tab sleep:400 shot:/path.png esc cmd-` (steps: `opt± cmd± shift±`, `tab grave esc q h w ret left right down up`, `sleep:MS`, `shot:PATH`, `move:X,Y`, `click:X,Y`).
 - **`bench`:**
   - `bench panel cmd Switcher 7` / `bench panel cmd Dock 7`: panel latency for ours vs native. The native Cmd-Tab panel is a Dock-owned layer-20 window.
@@ -110,5 +117,5 @@ Build the tools once: `scripts/dev-tools/build-tools.sh` (output in `scripts/dev
 ## Known issues / notes
 
 - **Accessibility permission resets on every rebuild** because builds are signed ad-hoc. Fix once: Xcode → Settings → Accounts → add Apple ID → Manage Certificates → **+ Apple Development**. `build.sh` then signs with it automatically.
-- **Not tested yet:** full-screen apps, multiple monitors at once, and the menu bar menu on screen (its icon was hidden behind the notch).
+- **Not tested yet:** multiple monitors at once. Full-screen apps and the menu bar menu were tested on 2026-11-20.
 - **The user's current settings** (2026-11-19): Command mode, All Spaces on.

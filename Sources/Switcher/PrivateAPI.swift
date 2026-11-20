@@ -76,7 +76,13 @@ enum PrivateAPI {
             var subrole: CFTypeRef?
             let err = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
             if err == .cannotComplete { break }   // app not responding: give up rather than stall
-            guard err == .success, (subrole as? String) == kAXStandardWindowSubrole,
+            // Same window kinds WindowStore accepts (it applies the title/size rule for AXUnknown).
+            // Parts of a window (toolbars…) report its window ID too, and many have subrole
+            // AXUnknown — so for anything but a standard window, also require role AXWindow.
+            guard err == .success,
+                  let kind = subrole as? String,
+                  [kAXStandardWindowSubrole, kAXDialogSubrole, kAXUnknownSubrole].contains(kind),
+                  kind == kAXStandardWindowSubrole || isWindowRole(element),
                   let wid = windowID(of: element), wanted.contains(wid) else {
                 if CFAbsoluteTimeGetCurrent() > deadline { break }
                 continue
@@ -85,6 +91,12 @@ enum PrivateAPI {
             if found.count == wanted.count || CFAbsoluteTimeGetCurrent() > deadline { break }
         }
         return found
+    }
+
+    private static func isWindowRole(_ element: AXUIElement) -> Bool {
+        var role: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role) == .success
+            && (role as? String) == kAXWindowRole
     }
 
     /// Space ID of each window (windows that belong to no Space are invisible helpers and are omitted).

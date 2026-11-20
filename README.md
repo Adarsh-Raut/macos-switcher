@@ -42,6 +42,7 @@ build/Switcher.app/Contents/MacOS/Switcher --list                 # print what â
 build/Switcher.app/Contents/MacOS/Switcher --list --all-spaces    # same, including other Desktops
 build/Switcher.app/Contents/MacOS/Switcher --list --windowless    # also list apps with no windows
 SWITCHER_DEBUG=1 build/Switcher.app/Contents/MacOS/Switcher        # log timings
+SWITCHER_TEST_APPS=TextEdit,Xcode build/Switcher.app/Contents/MacOS/Switcher   # test mode: only these apps exist
 SWITCHER_APPEARANCE=light build/Switcher.app/Contents/MacOS/Switcher   # force light/dark panel
 ```
 

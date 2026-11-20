@@ -149,7 +149,7 @@ final class WindowStore {
                                             cgWindows: cgWindows ?? Self.allWindowsByPID()[pid] ?? [])
         }
 
-        let attributes = [kAXSubroleAttribute, kAXTitleAttribute, kAXMinimizedAttribute] as CFArray
+        let attributes = [kAXSubroleAttribute, kAXTitleAttribute, kAXMinimizedAttribute, kAXSizeAttribute] as CFArray
         let refcon = UnsafeMutableRawPointer(bitPattern: Int(pid))
         var seen = observedWindows[pid] ?? []
         var result: [WindowEntry] = []
@@ -159,8 +159,13 @@ final class WindowStore {
             guard let wid = PrivateAPI.windowID(of: window), elements[wid] == nil else { continue }
             var values: CFArray?
             guard AXUIElementCopyMultipleAttributeValues(window, attributes, AXCopyMultipleAttributeOptions(rawValue: 0), &values) == .success,
-                  let array = values as? [Any], array.count == 3,
-                  (array[0] as? String) == kAXStandardWindowSubrole
+                  let array = values as? [Any], array.count == 4
+            else { continue }
+            var size = CGSize.zero
+            if let value = array[3] as CFTypeRef?, CFGetTypeID(value) == AXValueGetTypeID() {
+                AXValueGetValue(value as! AXValue, .cgSize, &size)
+            }
+            guard Self.isSwitchable(subrole: array[0] as? String, title: array[1] as? String ?? "", size: size)
             else { continue }
 
             elements[wid] = window
@@ -186,6 +191,18 @@ final class WindowStore {
         knownElements[pid] = elements
         publish(pid, result)
         reportFocus(pid: pid, app: app)
+    }
+
+    /// Which windows belong in the switcher. Standard windows, plus dialog-type ones: Xcode's
+    /// Settings window is an `AXDialog` and its Welcome window is `AXUnknown`, so a standard-only
+    /// filter made Xcode vanish when that was its only window. `AXUnknown` also covers invisible
+    /// helper windows, so require a title and a real size. Floating/system windows stay out.
+    private static func isSwitchable(subrole: String?, title: String, size: CGSize) -> Bool {
+        switch subrole {
+        case kAXStandardWindowSubrole, kAXDialogSubrole: return true
+        case kAXUnknownSubrole: return !title.isEmpty && size.width >= 100 && size.height >= 100
+        default: return false
+        }
     }
 
     /// Other-Space windows of `pid`: reuses elements we already hold (e.g. from when that
