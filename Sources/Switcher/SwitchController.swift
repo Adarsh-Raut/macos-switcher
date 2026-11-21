@@ -51,6 +51,7 @@ final class SwitchController {
     private static let modifierKey = "SwitchModifier"
     private static let windowlessKey = "ShowWindowlessApps"
     private static let nativeAppsKey = "UseNativeAppSwitcher"
+    private static let menuBarIconKey = "ShowMenuBarIcon"
 
     /// ⌥ Tab or ⌘ Tab. Persisted; Option by default. (`--command` / `--option` override it for testing.)
     var switchModifier: SwitchModifier {
@@ -98,6 +99,19 @@ final class SwitchController {
         set {
             UserDefaults.standard.set(newValue, forKey: Self.nativeAppsKey)
             tap.setNativeAppSwitcher(useNativeAppSwitcher)
+            NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
+        }
+    }
+
+    /// "Show Switcher in the menu bar". Persisted; on by default, so the key is absent until the
+    /// user hides the icon. (`--hide-icon` forces it off for testing.)
+    var showMenuBarIcon: Bool {
+        get {
+            if CommandLine.arguments.contains("--hide-icon") { return false }
+            return UserDefaults.standard.object(forKey: Self.menuBarIconKey) as? Bool ?? true
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.menuBarIconKey)
             NotificationCenter.default.post(name: Self.settingsChanged, object: nil)
         }
     }

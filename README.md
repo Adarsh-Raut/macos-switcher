@@ -29,7 +29,7 @@ A fast, minimal app and window switcher for macOS, styled like the built-in Cmd-
 ./build.sh --install  # also copies to /Applications and launches it
 ```
 
-**Settings:** use the menu bar icon → Settings…, or open Switcher again from Spotlight. On a MacBook with a notch and a crowded menu bar, the icon can be hidden behind the notch, and Spotlight always works.
+**Settings:** use the menu bar icon → Settings…, or open Switcher again from Spotlight. On a MacBook with a notch and a crowded menu bar, the icon can be hidden behind the notch, and Spotlight always works. You can also hide the icon yourself in Settings (or ⌘-drag it off the menu bar); open Switcher from Spotlight to get back to Settings.
 
 On first launch, Switcher asks for **Accessibility** access (System Settings → Privacy & Security → Accessibility). That is the only permission it needs.
 
@@ -42,6 +42,7 @@ build/Switcher.app/Contents/MacOS/Switcher --list                 # print what �
 build/Switcher.app/Contents/MacOS/Switcher --list --all-spaces    # same, including other Desktops
 build/Switcher.app/Contents/MacOS/Switcher --list --windowless    # also list apps with no windows
 build/Switcher.app/Contents/MacOS/Switcher --command --native-apps # ⌘Tab goes to macOS, Switcher keeps ⌘`
+build/Switcher.app/Contents/MacOS/Switcher --hide-icon                       # start with the menu bar icon hidden
 SWITCHER_DEBUG=1 build/Switcher.app/Contents/MacOS/Switcher        # log timings
 SWITCHER_TEST_APPS=TextEdit,Xcode build/Switcher.app/Contents/MacOS/Switcher   # test mode: only these apps exist
 SWITCHER_APPEARANCE=light build/Switcher.app/Contents/MacOS/Switcher   # force light/dark panel

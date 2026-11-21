@@ -13,6 +13,7 @@ final class SettingsWindow: NSWindow {
     private let windowlessApps = NSButton(checkboxWithTitle: "Also show apps with no open windows", target: nil, action: nil)
     private let nativeApps = NSButton(checkboxWithTitle: "Use the built-in macOS switcher for ⌘ Tab", target: nil, action: nil)
     private let launchAtLogin = NSButton(checkboxWithTitle: "Launch Switcher at login", target: nil, action: nil)
+    private let menuBarIcon = NSButton(checkboxWithTitle: "Show Switcher in the menu bar", target: nil, action: nil)
     private let shortcutList = NSStackView()
     private let stack = NSStackView()
 
@@ -38,12 +39,15 @@ final class SettingsWindow: NSWindow {
         nativeApps.action = #selector(nativeAppsChanged)
         launchAtLogin.target = self
         launchAtLogin.action = #selector(toggleLogin)
+        menuBarIcon.target = self
+        menuBarIcon.action = #selector(menuBarIconChanged)
 
         let keyHint = Self.caption("Command takes over ⌘ Tab and ⌘ ` from the built-in switcher while Switcher is running. If you quit Switcher, the built-in one works again right away.")
         let nativeHint = Self.caption("⌘ Tab then shows the standard macOS app switcher, and Switcher handles only ⌘ ` for windows. Only applies when the shortcut key is Command.")
         let spaceHint = Self.caption("All Spaces also lists windows on your other Desktops, tagged with the Desktop they're on. Choosing one moves you to that Desktop.")
         let windowlessHint = Self.caption("Like the built-in switcher, which lists Finder even when it has no window open. They appear after your other apps in the app switcher.")
-        for hint in [keyHint, nativeHint, spaceHint, windowlessHint] { hint.preferredMaxLayoutWidth = 300 }
+        let iconHint = Self.caption("When hidden, open Switcher again from Spotlight or the Applications folder to show this window.")
+        for hint in [keyHint, nativeHint, spaceHint, windowlessHint, iconHint] { hint.preferredMaxLayoutWidth = 300 }
 
         let form = NSGridView(views: [
             [Self.label("Shortcut key:"), optionKey],
@@ -56,7 +60,9 @@ final class SettingsWindow: NSWindow {
             [NSGridCell.emptyContentView, spaceHint],
             [NSGridCell.emptyContentView, windowlessApps],
             [NSGridCell.emptyContentView, windowlessHint],
-            [Self.label("Startup:"), launchAtLogin],
+            [Self.label("Menu bar & startup:"), launchAtLogin],
+            [NSGridCell.emptyContentView, menuBarIcon],
+            [NSGridCell.emptyContentView, iconHint],
         ])
         form.rowSpacing = 8
         form.columnSpacing = 10
@@ -64,7 +70,7 @@ final class SettingsWindow: NSWindow {
         form.rowAlignment = .firstBaseline
         form.row(at: 5).topPadding = 14   // Show windows from:
         form.row(at: 8).topPadding = 10   // windowless checkbox
-        form.row(at: 10).topPadding = 14  // Startup:
+        form.row(at: 10).topPadding = 14  // Menu bar & startup: (the rows after it need no extra padding)
 
         shortcutList.orientation = .vertical
         shortcutList.alignment = .leading
@@ -110,6 +116,7 @@ final class SettingsWindow: NSWindow {
         nativeApps.state = controller.useNativeAppSwitcher ? .on : .off
         nativeApps.isEnabled = modifier == .command
         windowlessApps.state = controller.showWindowlessApps ? .on : .off
+        menuBarIcon.state = controller.showMenuBarIcon ? .on : .off
         launchAtLogin.state = SMAppService.mainApp.status == .enabled ? .on : .off
         rebuildShortcuts(for: modifier)
         // Resize to fit (the shortcut list changes length with the modifier).
@@ -156,6 +163,10 @@ final class SettingsWindow: NSWindow {
 
     @objc private func windowlessChanged() {
         controller.showWindowlessApps = windowlessApps.state == .on
+    }
+
+    @objc private func menuBarIconChanged() {
+        controller.showMenuBarIcon = menuBarIcon.state == .on
     }
 
     @objc private func toggleLogin() {

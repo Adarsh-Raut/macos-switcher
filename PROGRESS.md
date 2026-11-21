@@ -50,6 +50,7 @@ All four approved items are done (2026-11-19). On 2026-11-20: fixed Xcode disapp
 - **Also show apps with no open windows** (checkbox; also "Include Apps with No Windows" in the menu).
 - **Launch at login** (`SMAppService`).
 - Settings also opens by launching Switcher again from Spotlight. This is needed on notched MacBooks, where the menu bar icon can be hidden behind the notch (confirmed on the user's MacBook).
+- **Show Switcher in the menu bar** (setting, on by default; checkbox under "Menu bar & startup:"). Off hides the status item; Spotlight/Finder relaunch still opens Settings. The status item uses `.removalAllowed`, so ⌘-dragging the icon off the menu bar is mirrored into the setting via KVO on `isVisible`. Debug flag: `--hide-icon`.
 
 **Polish**
 - First-run welcome window that walks through the Accessibility permission and updates itself once it's granted.
@@ -89,6 +90,7 @@ Build the tools once: `scripts/dev-tools/build-tools.sh` (output in `scripts/dev
   - `--command` / `--option` force the shortcut key.
   - `--all-spaces` forces All Spaces.
   - `--native-apps` passes ⌘Tab to macOS (Command mode).
+  - `--hide-icon` starts with the menu bar icon hidden.
   - `--list` prints the lists and exits.
   - `SWITCHER_DEBUG=1` logs timings.
   - `SWITCHER_TEST_APPS=TextEdit,Firefox,Xcode` (comma-separated app names): Switcher behaves as if no other apps exist. Always use it for UI tests; it guarantees tests can't reach the user's apps.

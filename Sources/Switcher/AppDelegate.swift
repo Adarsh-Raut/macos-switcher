@@ -5,6 +5,8 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let controller = SwitchController()
     private var statusItem: NSStatusItem!
+    /// Watches `statusItem.isVisible` so ⌘-dragging the icon off the menu bar updates the setting.
+    private var visibilityObservation: NSKeyValueObservation?
     private let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let permissionItem = NSMenuItem(title: "Grant Accessibility Access…", action: #selector(requestAccess), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
@@ -34,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Launching Switcher again (Spotlight, Finder, Dock) opens Settings — the way back in
-    /// when the menu bar icon is hidden behind the notch.
+    /// when the menu bar icon is hidden, whether behind the notch or by the user's choice.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if controller.tapRunning { openSettings() } else { showWelcome() }
         return false
@@ -130,6 +132,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Switcher", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         statusItem.menu = menu
+        // .removalAllowed lets the user ⌘-drag the icon off the menu bar; the observer below
+        // mirrors that into the setting. Equal values are no-ops, so there's no feedback loop.
+        statusItem.behavior = .removalAllowed
+        statusItem.isVisible = controller.showMenuBarIcon
+        visibilityObservation = statusItem.observe(\.isVisible, options: [.new]) { [weak self] _, change in
+            guard let visible = change.newValue else { return }
+            DispatchQueue.main.async {
+                guard let self, visible != self.controller.showMenuBarIcon else { return }
+                self.controller.showMenuBarIcon = visible
+            }
+        }
         updateMenuItems()
     }
 
@@ -192,6 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         allSpacesItem.isEnabled = PrivateAPI.supportsAllSpaces
         if !PrivateAPI.supportsAllSpaces { allSpacesItem.toolTip = "Not supported on this version of macOS" }
         windowlessItem.state = controller.showWindowlessApps ? .on : .off
+        if statusItem.isVisible != controller.showMenuBarIcon { statusItem.isVisible = controller.showMenuBarIcon }
     }
 
     @objc private func chooseCurrentSpace() { controller.showAllSpaces = false }
